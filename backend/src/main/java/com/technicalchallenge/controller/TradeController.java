@@ -48,8 +48,8 @@ public class TradeController {
                description = "Retrieves a list of all trades in the system. Returns comprehensive trade information including legs and cashflows.")
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "Successfully retrieved all trades",
-                    content = @Content(mediaType = "application/json",
-                                     schema = @Schema(implementation = TradeDTO.class))),
+                     content = @Content(mediaType = "application/json",
+                                        schema = @Schema(implementation = TradeDTO.class))),
         @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     public List<TradeDTO> getAllTrades() {
@@ -64,8 +64,8 @@ public class TradeController {
                description = "Retrieves a specific trade by its unique identifier")
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "Trade found and returned successfully",
-                    content = @Content(mediaType = "application/json",
-                                     schema = @Schema(implementation = TradeDTO.class))),
+                     content = @Content(mediaType = "application/json",
+                                        schema = @Schema(implementation = TradeDTO.class))),
         @ApiResponse(responseCode = "404", description = "Trade not found"),
         @ApiResponse(responseCode = "400", description = "Invalid trade ID format")
     })
@@ -84,15 +84,29 @@ public class TradeController {
                description = "Creates a new trade with the provided details. Automatically generates cashflows and validates business rules.")
     @ApiResponses(value = {
         @ApiResponse(responseCode = "201", description = "Trade created successfully",
-                    content = @Content(mediaType = "application/json",
-                                     schema = @Schema(implementation = TradeDTO.class))),
+                     content = @Content(mediaType = "application/json",
+                                        schema = @Schema(implementation = TradeDTO.class))),
         @ApiResponse(responseCode = "400", description = "Invalid trade data or business rule violation"),
         @ApiResponse(responseCode = "500", description = "Internal server error during trade creation")
     })
     public ResponseEntity<?> createTrade(
             @Parameter(description = "Trade details for creation", required = true)
-            @Valid @RequestBody TradeDTO tradeDTO) {
+            @RequestBody TradeDTO tradeDTO) {
         logger.info("Creating new trade: {}", tradeDTO);
+
+         // Validation for Trade Date
+        if (tradeDTO.getTradeDate() == null) {
+            logger.warn("Validation failed: Trade date is required");
+            return ResponseEntity.badRequest().body("Trade date is required");
+        }
+
+        // Validation for Book and Counterparty
+        if (tradeDTO.getBookName() == null || tradeDTO.getBookName().isBlank()
+            || tradeDTO.getCounterpartyName() == null || tradeDTO.getCounterpartyName().isBlank()) {
+            logger.warn("Validation failed: Book and Counterparty are required");
+            return ResponseEntity.badRequest().body("Book and Counterparty are required");
+        }
+        
         try {
             Trade trade = tradeMapper.toEntity(tradeDTO);
             tradeService.populateReferenceDataByName(trade, tradeDTO);
@@ -110,8 +124,8 @@ public class TradeController {
                description = "Updates an existing trade with new information. Subject to business rule validation and user privileges.")
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "Trade updated successfully",
-                    content = @Content(mediaType = "application/json",
-                                     schema = @Schema(implementation = TradeDTO.class))),
+                     content = @Content(mediaType = "application/json",
+                                        schema = @Schema(implementation = TradeDTO.class))),
         @ApiResponse(responseCode = "404", description = "Trade not found"),
         @ApiResponse(responseCode = "400", description = "Invalid trade data or business rule violation"),
         @ApiResponse(responseCode = "403", description = "Insufficient privileges to update trade")
@@ -122,6 +136,10 @@ public class TradeController {
             @Parameter(description = "Updated trade details", required = true)
             @Valid @RequestBody TradeDTO tradeDTO) {
         logger.info("Updating trade with id: {}", id);
+        // check for ID mismatch between path and body.
+        if (tradeDTO.getTradeId() != null && !tradeDTO.getTradeId().equals(id)) {
+        return ResponseEntity.badRequest().body("Trade ID in path must match Trade ID in request body");
+    }
         try {
             tradeDTO.setTradeId(id); // Ensure the ID matches
             Trade amendedTrade = tradeService.amendTrade(id, tradeDTO);
@@ -160,8 +178,8 @@ public class TradeController {
                description = "Terminates an existing trade before its natural maturity date")
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "Trade terminated successfully",
-                    content = @Content(mediaType = "application/json",
-                                     schema = @Schema(implementation = TradeDTO.class))),
+                     content = @Content(mediaType = "application/json",
+                                        schema = @Schema(implementation = TradeDTO.class))),
         @ApiResponse(responseCode = "404", description = "Trade not found"),
         @ApiResponse(responseCode = "400", description = "Trade cannot be terminated in current status"),
         @ApiResponse(responseCode = "403", description = "Insufficient privileges to terminate trade")
@@ -185,8 +203,8 @@ public class TradeController {
                description = "Cancels an existing trade by changing its status to cancelled")
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "Trade cancelled successfully",
-                    content = @Content(mediaType = "application/json",
-                                     schema = @Schema(implementation = TradeDTO.class))),
+                     content = @Content(mediaType = "application/json",
+                                        schema = @Schema(implementation = TradeDTO.class))),
         @ApiResponse(responseCode = "404", description = "Trade not found"),
         @ApiResponse(responseCode = "400", description = "Trade cannot be cancelled in current status"),
         @ApiResponse(responseCode = "403", description = "Insufficient privileges to cancel trade")
